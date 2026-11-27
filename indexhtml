@@ -1,0 +1,1973 @@
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="PDF Düzenleyici" />
+  <meta name="description" content="Tarayıcı tabanlı ücretsiz PDF düzenleyici. Metin düzenleme, vurgulama, çizim, imza ve görsel ekleme." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M10 8h8l4 4v12a2 2 0 01-2 2H10a2 2 0 01-2-2V10a2 2 0 012-2zm2 8h8m-8 4h6' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <title>PDF Düzenleyici Studio</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- PDF.js (PDF Görüntüleme ve Metin Konumu Çıkarma) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <!-- pdf-lib (PDF Düzenleme, Örnek PDF Oluşturma ve Dışa Aktarma) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Özel kaydırma çubuğu ve etkileşim stilleri */
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      overscroll-behavior: none;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.5);
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background-color: rgba(100, 116, 139, 0.8);
+    }
+
+    /* PDF metin seçme kutuları (Metin Düzenle modunda) */
+    .pdf-text-hotspot {
+      position: absolute;
+      cursor: text;
+      border: 1px dashed transparent;
+      border-radius: 3px;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .pdf-text-hotspot:hover {
+      background-color: rgba(79, 70, 229, 0.14);
+      border-color: rgba(79, 70, 229, 0.75);
+    }
+
+    /* Seçim çerçevesi tutamaçları */
+    .resize-handle {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      background: #4f46e5;
+      border: 2px solid #ffffff;
+      border-radius: 9999px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+      z-index: 40;
+    }
+
+    /* Dokunmatik cihazlarda çizim yaparken sayfa kaymasını engelle */
+    .touch-none-canvas {
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden select-none">
+
+  <!-- ÜST GEZİNTİ ÇUBUĞU (HEADER) -->
+  <header class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 shrink-0 z-30 shadow-sm">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <!-- Mobil Sayfa Menüsü Butonu -->
+      <button id="toggle-sidebar-btn" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 active:bg-slate-200 transition" title="Sayfaları Göster/Gizle">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+
+      <!-- Logo ve Başlık -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">PDF Düzenleyici</h1>
+          <p id="file-name-label" class="text-xs text-slate-500 truncate">Henüz belge yüklenmedi</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sağ İşlem Butonları -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- Geri Al / İleri Al -->
+      <div class="hidden sm:flex items-center bg-slate-100 rounded-xl p-1 gap-0.5">
+        <button id="undo-btn" disabled class="p-1.5 rounded-lg text-slate-600 hover:bg-white hover:shadow-sm disabled:opacity-40 disabled:pointer-events-none transition" title="Geri Al (Ctrl+Z)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+        </button>
+        <button id="redo-btn" disabled class="p-1.5 rounded-lg text-slate-600 hover:bg-white hover:shadow-sm disabled:opacity-40 disabled:pointer-events-none transition" title="İleri Al (Ctrl+Y)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"/></svg>
+        </button>
+      </div>
+
+      <!-- PDF Yükle Butonu -->
+      <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 active:scale-[0.98] transition" title="Yeni PDF Yükle">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span class="hidden sm:inline">PDF Yükle</span>
+        <input id="pdf-upload-input" type="file" accept="application/pdf,.pdf" class="hidden" />
+      </label>
+
+      <!-- PDF Paylaş Butonu -->
+      <button id="share-pdf-btn" disabled class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none shadow-sm transition" title="Düzenlenmiş PDF'i Paylaş">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+        <span class="hidden sm:inline">Paylaş</span>
+      </button>
+
+      <!-- PDF İndir Butonu -->
+      <button id="export-pdf-btn" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none shadow-sm transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span>PDF İndir</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ARAÇ ÇUBUĞU (TOOLBAR) -->
+  <div id="toolbar" class="bg-white border-b border-slate-200 px-3 py-2 flex items-center gap-2 overflow-x-auto custom-scrollbar shrink-0 z-20">
+    <!-- Ana Araçlar -->
+    <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0">
+      <button data-tool="select" class="tool-btn active flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Seç ve Taşı">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"/></svg>
+        <span>Seç</span>
+      </button>
+
+      <button data-tool="edit-text" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="PDF Üzerindeki Mevcut Metni Seçip Düzenle">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        <span>Metin Düzenle</span>
+      </button>
+
+      <button data-tool="text" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Yeni Metin Kutusu Ekle">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M12 6v14m-4 0h8"/></svg>
+        <span>Metin Ekle</span>
+      </button>
+
+      <button data-tool="highlight" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Metin veya Alan Vurgula">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+        <span>Vurgula</span>
+      </button>
+
+      <button data-tool="whiteout" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Alanı Kapat / Gizle (Beyaz Kutu)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        <span>Kapat / Sil</span>
+      </button>
+
+      <button data-tool="draw" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Serbest Çizim veya İmza">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536M9 11l6-6 3 3-6 6H9v-3zM4 20h16"/></svg>
+        <span>Çiz / İmzala</span>
+      </button>
+
+      <button data-tool="rect" class="tool-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Çerçeve / Dikdörtgen Ekle">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2" stroke-width="2"/></svg>
+        <span>Şekil</span>
+      </button>
+
+      <label class="tool-btn cursor-pointer flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-white/70 transition" title="Görsel veya İmza PNG Ekle">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span>Görsel</span>
+        <input id="image-upload-input" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+      </label>
+    </div>
+
+    <div class="h-6 w-px bg-slate-200 shrink-0"></div>
+
+    <!-- Stil ve Özellik Kontrolleri -->
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Renk Seçici -->
+      <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1" title="Metin / Çizim Rengi">
+        <span class="text-[11px] font-medium text-slate-500">Renk</span>
+        <input id="prop-color" type="color" value="#1e293b" class="w-6 h-6 rounded-md cursor-pointer border-0 bg-transparent p-0" />
+      </div>
+
+      <!-- Arka Plan Rengi (Metin Düzenleme / Kapatma için) -->
+      <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1" title="Arka Plan / Kapatma Rengi">
+        <span class="text-[11px] font-medium text-slate-500">Zemin</span>
+        <input id="prop-bg-color" type="color" value="#ffffff" class="w-6 h-6 rounded-md cursor-pointer border-0 bg-transparent p-0" />
+      </div>
+
+      <!-- Yazı Boyutu / Kalınlık -->
+      <div class="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1" title="Yazı Boyutu veya Çizgi Kalınlığı">
+        <span class="text-[11px] font-medium text-slate-500">Boyut</span>
+        <input id="prop-size" type="number" min="6" max="96" value="14" class="w-12 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-lg px-1.5 py-0.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+
+      <!-- Yazı Tipi -->
+      <select id="prop-font" class="text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" title="Yazı Tipi">
+        <option value="Inter, sans-serif">Sans-Serif</option>
+        <option value="Georgia, serif">Serif</option>
+        <option value="'Courier New', monospace">Monospace</option>
+      </select>
+
+      <!-- Kalın / İtalik -->
+      <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl p-0.5">
+        <button id="prop-bold" class="w-7 h-7 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200 transition" title="Kalın">B</button>
+        <button id="prop-italic" class="w-7 h-7 rounded-lg text-xs italic font-serif text-slate-600 hover:bg-slate-200 transition" title="İtalik">I</button>
+      </div>
+
+      <!-- Seçili Öğeyi Sil -->
+      <button id="delete-selected-btn" disabled class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-35 disabled:pointer-events-none transition" title="Seçili Öğeyi Sil (Delete)">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        <span>Sil</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ANA ÇALIŞMA ALANI -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- SOL KENAR ÇUBUĞU: SAYFA ÖNİZLEMELERİ -->
+    <aside id="sidebar" class="w-52 bg-white border-r border-slate-200 flex flex-col shrink-0 z-20 absolute lg:static inset-y-0 left-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-xl lg:shadow-none">
+      <div class="px-3 py-2.5 border-b border-slate-100 flex items-center justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Sayfalar</span>
+        <span id="page-count-badge" class="text-[11px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">0</span>
+      </div>
+      <div id="thumbnails-container" class="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-3">
+        <p class="text-xs text-slate-400 text-center mt-8">PDF yüklendiğinde sayfalar burada görünür.</p>
+      </div>
+    </aside>
+
+    <!-- Mobil Kenar Çubuğu Arka Plan Karartması -->
+    <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-slate-900/30 z-10 lg:hidden"></div>
+
+    <!-- ORTA TUVAL ALANI (WORKSPACE) -->
+    <main id="workspace-scroll" class="flex-1 overflow-auto custom-scrollbar bg-slate-200/70 relative flex flex-col items-center p-4 sm:p-8">
+
+      <!-- BAŞLANGIÇ / YÜKLEME EKRANI -->
+      <div id="empty-state" class="my-auto w-full max-w-lg bg-white rounded-3xl shadow-sm border-2 border-dashed border-slate-300 p-8 sm:p-10 text-center transition hover:border-indigo-400">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-5">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900 mb-2">PDF Belgenizi Yükleyin</h2>
+        <p class="text-sm text-slate-500 mb-6 leading-relaxed">
+          Dosyanızı buraya sürükleyip bırakın veya cihazınızdan seçin. Tüm işlemler tarayıcınızda güvenle gerçekleşir, belgeleriniz sunucuya yüklenmez.
+        </p>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <label class="w-full sm:w-auto cursor-pointer inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 active:scale-[0.98] shadow-sm transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <span>PDF Dosyası Seç</span>
+            <input id="empty-upload-input" type="file" accept="application/pdf,.pdf" class="hidden" />
+          </label>
+
+          <button id="load-sample-btn" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm hover:bg-slate-200 active:scale-[0.98] transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>Örnek PDF ile Dene</span>
+          </button>
+        </div>
+
+        <div class="mt-6 pt-5 border-t border-slate-100 grid grid-cols-3 gap-2 text-[11px] text-slate-500">
+          <div class="bg-slate-50 rounded-xl p-2">
+            <span class="font-semibold text-slate-700 block">Metin Düzenle</span>
+            Var olan metne tıkla
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2">
+            <span class="font-semibold text-slate-700 block">Vurgula &amp; Çiz</span>
+            Not ve imza ekle
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2">
+            <span class="font-semibold text-slate-700 block">Anında İndir</span>
+            Türkçe karakter uyumlu
+          </div>
+        </div>
+      </div>
+
+      <!-- PDF SAYFA KONTEYNERİ -->
+      <div id="editor-stage" class="hidden flex-col items-center gap-4 pb-16">
+        <!-- Aktif Araç Bilgi Şeridi -->
+        <div id="tool-hint" class="bg-white/90 backdrop-blur border border-slate-200 text-slate-600 text-xs px-3.5 py-1.5 rounded-full shadow-sm">
+          İpucu: Mevcut metinleri değiştirmek için üstten <strong>Metin Düzenle</strong> aracını seçip metnin üzerine tıklayın.
+        </div>
+
+        <!-- PDF + Çizim + Etkileşim Katmanları -->
+        <div id="page-wrapper" class="relative bg-white shadow-xl rounded-sm overflow-hidden ring-1 ring-slate-900/5">
+          <!-- 1. Katman: Orijinal PDF Görüntüsü -->
+          <canvas id="pdf-canvas" class="block"></canvas>
+
+          <!-- 2. Katman: Düzenlemeler (Vurgu, Kapatma, Metin, Çizim, Şekil, Görsel) -->
+          <canvas id="annotation-canvas" class="absolute inset-0 pointer-events-none"></canvas>
+
+          <!-- 3. Katman: Mevcut PDF Metinlerini Seçme Katmanı -->
+          <div id="text-hotspot-layer" class="absolute inset-0 hidden"></div>
+
+          <!-- 4. Katman: Etkileşim (Tıklama, Sürükleme, Seçim Kutusu, Satır İçi Metin Editörü) -->
+          <div id="interaction-layer" class="absolute inset-0 touch-none-canvas">
+            <!-- Seçili Öğe Çerçevesi -->
+            <div id="selection-box" class="hidden absolute border-2 border-indigo-600 rounded-sm pointer-events-none">
+              <div id="resize-handle-se" class="resize-handle pointer-events-auto cursor-nwse-resize" style="right: -6px; bottom: -6px;"></div>
+            </div>
+
+            <!-- Satır İçi Metin Düzenleme Alanı -->
+            <textarea id="inline-text-editor" class="hidden absolute z-50 resize-none overflow-hidden outline-none ring-2 ring-indigo-500 rounded-sm shadow-md" rows="1"></textarea>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ALT SAYFA VE YAKINLAŞTIRMA KONTROLLERİ -->
+  <div id="bottom-controls" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-30 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-2xl px-3 py-1.5 flex items-center gap-2 sm:gap-3">
+    <div class="flex items-center gap-1">
+      <button id="prev-page-btn" class="p-1.5 rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none transition" title="Önceki Sayfa">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+      </button>
+      <span id="page-indicator" class="text-xs font-semibold text-slate-700 min-w-[46px] text-center">1 / 1</span>
+      <button id="next-page-btn" class="p-1.5 rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none transition" title="Sonraki Sayfa">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+
+    <div class="h-4 w-px bg-slate-200"></div>
+
+    <div class="flex items-center gap-1">
+      <button id="zoom-out-btn" class="p-1.5 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Uzaklaştır">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"/></svg>
+      </button>
+      <span id="zoom-indicator" class="text-xs font-semibold text-slate-700 min-w-[42px] text-center">100%</span>
+      <button id="zoom-in-btn" class="p-1.5 rounded-xl text-slate-600 hover:bg-slate-100 transition" title="Yakınlaştır">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- DIŞA AKTARMA VE PAYLAŞMA PENCERESİ (MODAL) -->
+  <div id="export-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">PDF Hazır</h3>
+            <p id="export-file-info" class="text-xs text-slate-500 truncate max-w-[200px]">belge_duzenlenmis.pdf</p>
+          </div>
+        </div>
+        <button id="close-export-modal-btn" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition" title="Kapat">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Düzenlenmiş PDF belgeniz oluşturuldu. Aşağıdan cihazınıza indirebilir, doğrudan paylaşabilir veya tarayıcıda önizleyebilirsiniz.
+      </p>
+
+      <div class="flex flex-col gap-2.5 pt-1">
+        <a id="modal-download-link" href="#" download="belge_duzenlenmis.pdf" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700 active:scale-[0.98] shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <span>Cihaza İndir</span>
+        </a>
+
+        <button id="modal-share-btn" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 active:scale-[0.98] shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+          <span>Paylaş (WhatsApp, E-posta, Drive)</span>
+        </button>
+
+        <button id="modal-open-btn" type="button" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm hover:bg-slate-200 active:scale-[0.98] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          <span>Yeni Sekmede Aç / Önizle</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BİLDİRİM (TOAST) KONTEYNERİ -->
+  <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- YÜKLENİYOR (LOADING) OVERLAY -->
+  <div id="loading-overlay" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-2xl px-6 py-5 flex items-center gap-3.5">
+      <div class="w-6 h-6 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+      <span id="loading-text" class="text-sm font-semibold text-slate-700">İşlem yapılıyor...</span>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * PDF Düzenleyici Studio
+     * Tarayıcı tabanlı, tamamen istemci tarafında çalışan PDF düzenleme uygulaması.
+     * PDF.js ile görüntüleme & metin algılama, pdf-lib ile yüksek çözünürlüklü PDF dışa aktarma sağlar.
+     */
+
+    // PDF.js Worker ayarı
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // =========================================================================
+    // UYGULAMA DURUMU (STATE)
+    // =========================================================================
+    const state = {
+      pdfBytes: null,          // Orijinal PDF dosyasının Uint8Array verisi
+      pdfDoc: null,            // PDF.js doküman nesnesi
+      fileName: 'belge.pdf',   // Yüklenen dosya adı
+      numPages: 0,             // Toplam sayfa sayısı
+      currentPage: 1,          // Aktif sayfa (1-tabanlı)
+      scale: 1.25,             // Yakınlaştırma oranı
+      pageViewport: null,      // Aktif sayfanın scale=1.0 boyutları
+
+      activeTool: 'select',    // 'select' | 'edit-text' | 'text' | 'highlight' | 'whiteout' | 'draw' | 'rect'
+
+      // Sayfa bazlı düzenleme öğeleri: { [pageNumber]: Array<Annotation> }
+      annotations: {},
+      selectedId: null,        // Seçili öğenin ID'si
+      editingTextId: null,     // Satır içi düzenlenen metnin ID'si
+
+      // Geçmiş (Geri Al / İleri Al)
+      history: [],
+      historyIndex: -1,
+
+      // Varsayılan stil özellikleri
+      props: {
+        color: '#1e293b',
+        bgColor: '#ffffff',
+        size: 14,
+        fontFamily: 'Inter, sans-serif',
+        bold: false,
+        italic: false,
+      },
+
+      // Fare / Dokunmatik etkileşim durumu
+      pointer: {
+        isDown: false,
+        mode: null,            // 'drag' | 'resize' | 'create-rect' | 'create-draw'
+        startX: 0,
+        startY: 0,
+        origObj: null,
+        draftObj: null,
+      },
+
+      // Yüklenen görsellerin önbelleği: { [id]: HTMLImageElement }
+      imageCache: {},
+
+      // Son dışa aktarılan PDF verisi (indirme ve paylaşma için)
+      lastExport: null,
+    };
+
+    // =========================================================================
+    // DOM REFERANSLARI
+    // =========================================================================
+    const els = {
+      pdfUploadInput: document.getElementById('pdf-upload-input'),
+      emptyUploadInput: document.getElementById('empty-upload-input'),
+      imageUploadInput: document.getElementById('image-upload-input'),
+      loadSampleBtn: document.getElementById('load-sample-btn'),
+      sharePdfBtn: document.getElementById('share-pdf-btn'),
+      exportPdfBtn: document.getElementById('export-pdf-btn'),
+      fileNameLabel: document.getElementById('file-name-label'),
+
+      undoBtn: document.getElementById('undo-btn'),
+      redoBtn: document.getElementById('redo-btn'),
+      deleteSelectedBtn: document.getElementById('delete-selected-btn'),
+
+      propColor: document.getElementById('prop-color'),
+      propBgColor: document.getElementById('prop-bg-color'),
+      propSize: document.getElementById('prop-size'),
+      propFont: document.getElementById('prop-font'),
+      propBold: document.getElementById('prop-bold'),
+      propItalic: document.getElementById('prop-italic'),
+
+      sidebar: document.getElementById('sidebar'),
+      sidebarBackdrop: document.getElementById('sidebar-backdrop'),
+      toggleSidebarBtn: document.getElementById('toggle-sidebar-btn'),
+      thumbnailsContainer: document.getElementById('thumbnails-container'),
+      pageCountBadge: document.getElementById('page-count-badge'),
+
+      workspaceScroll: document.getElementById('workspace-scroll'),
+      emptyState: document.getElementById('empty-state'),
+      editorStage: document.getElementById('editor-stage'),
+      toolHint: document.getElementById('tool-hint'),
+      pageWrapper: document.getElementById('page-wrapper'),
+      pdfCanvas: document.getElementById('pdf-canvas'),
+      annotationCanvas: document.getElementById('annotation-canvas'),
+      textHotspotLayer: document.getElementById('text-hotspot-layer'),
+      interactionLayer: document.getElementById('interaction-layer'),
+      selectionBox: document.getElementById('selection-box'),
+      inlineTextEditor: document.getElementById('inline-text-editor'),
+
+      bottomControls: document.getElementById('bottom-controls'),
+      prevPageBtn: document.getElementById('prev-page-btn'),
+      nextPageBtn: document.getElementById('next-page-btn'),
+      pageIndicator: document.getElementById('page-indicator'),
+      zoomOutBtn: document.getElementById('zoom-out-btn'),
+      zoomInBtn: document.getElementById('zoom-in-btn'),
+      zoomIndicator: document.getElementById('zoom-indicator'),
+
+      toastContainer: document.getElementById('toast-container'),
+      loadingOverlay: document.getElementById('loading-overlay'),
+      loadingText: document.getElementById('loading-text'),
+
+      exportModal: document.getElementById('export-modal'),
+      closeExportModalBtn: document.getElementById('close-export-modal-btn'),
+      exportFileInfo: document.getElementById('export-file-info'),
+      modalDownloadLink: document.getElementById('modal-download-link'),
+      modalShareBtn: document.getElementById('modal-share-btn'),
+      modalOpenBtn: document.getElementById('modal-open-btn'),
+    };
+
+    // =========================================================================
+    // YARDIMCI FONKSİYONLAR (BİLDİRİM, YÜKLEME, ID, GEÇMİŞ)
+    // =========================================================================
+
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-slate-800 text-white',
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      els.toastContainer.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function setLoading(isLoading, text = 'İşlem yapılıyor...') {
+      els.loadingText.textContent = text;
+      els.loadingOverlay.classList.toggle('hidden', !isLoading);
+    }
+
+    function generateId() {
+      return 'ann_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function getPageAnnotations(pageNum = state.currentPage) {
+      if (!state.annotations[pageNum]) {
+        state.annotations[pageNum] = [];
+      }
+      return state.annotations[pageNum];
+    }
+
+    function pushHistory() {
+      const snapshot = JSON.stringify(state.annotations);
+      if (state.historyIndex < state.history.length - 1) {
+        state.history = state.history.slice(0, state.historyIndex + 1);
+      }
+      state.history.push(snapshot);
+      if (state.history.length > 40) {
+        state.history.shift();
+      } else {
+        state.historyIndex++;
+      }
+      updateHistoryButtons();
+    }
+
+    function undo() {
+      if (state.historyIndex <= 0) return;
+      commitInlineText();
+      state.historyIndex--;
+      state.annotations = JSON.parse(state.history[state.historyIndex]);
+      state.selectedId = null;
+      updateHistoryButtons();
+      renderAnnotations();
+      updateSelectionUI();
+    }
+
+    function redo() {
+      if (state.historyIndex >= state.history.length - 1) return;
+      commitInlineText();
+      state.historyIndex++;
+      state.annotations = JSON.parse(state.history[state.historyIndex]);
+      state.selectedId = null;
+      updateHistoryButtons();
+      renderAnnotations();
+      updateSelectionUI();
+    }
+
+    function updateHistoryButtons() {
+      els.undoBtn.disabled = state.historyIndex <= 0;
+      els.redoBtn.disabled = state.historyIndex >= state.history.length - 1;
+    }
+
+    // =========================================================================
+    // PDF YÜKLEME VE ÖRNEK PDF OLUŞTURMA
+    // =========================================================================
+
+    async function loadPdfFromBytes(uint8Array, fileName = 'belge.pdf') {
+      try {
+        setLoading(true, 'PDF belgesi açılıyor...');
+
+        state.pdfBytes = new Uint8Array(uint8Array);
+        state.fileName = fileName;
+        state.annotations = {};
+        state.selectedId = null;
+        state.editingTextId = null;
+        state.history = [JSON.stringify({})];
+        state.historyIndex = 0;
+        updateHistoryButtons();
+
+        const loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(uint8Array) });
+        state.pdfDoc = await loadingTask.promise;
+        state.numPages = state.pdfDoc.numPages;
+        state.currentPage = 1;
+
+        const firstPage = await state.pdfDoc.getPage(1);
+        const unscaled = firstPage.getViewport({ scale: 1.0 });
+        const availableWidth = els.workspaceScroll.clientWidth - 48;
+        state.scale = Math.min(1.4, Math.max(0.6, availableWidth / unscaled.width));
+
+        els.fileNameLabel.textContent = `${fileName} (${state.numPages} sayfa)`;
+        els.pageCountBadge.textContent = state.numPages;
+        els.emptyState.classList.add('hidden');
+        els.editorStage.classList.remove('hidden');
+        els.editorStage.classList.add('flex');
+        els.bottomControls.classList.remove('hidden');
+        els.exportPdfBtn.disabled = false;
+        els.sharePdfBtn.disabled = false;
+
+        await renderCurrentPage();
+        await renderThumbnails();
+        setTool('edit-text');
+        showToast('PDF başarıyla yüklendi! Mevcut metinlere tıklayarak düzenleyebilirsiniz.', 'success');
+      } catch (err) {
+        console.error('PDF yükleme hatası:', err);
+        showToast('PDF dosyası açılamadı. Lütfen geçerli bir PDF seçin.', 'error');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function createAndLoadSamplePdf() {
+      try {
+        setLoading(true, 'Örnek PDF hazırlanıyor...');
+        const { PDFDocument, StandardFonts, rgb } = PDFLib;
+        const pdfDoc = await PDFDocument.create();
+        const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+        const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+        // 1. Sayfa
+        const page1 = pdfDoc.addPage([595, 842]);
+        page1.drawRectangle({ x: 0, y: 740, width: 595, height: 102, color: rgb(0.95, 0.96, 1) });
+        page1.drawText('PROJE TEKLIF VE DEGERLENDIRME RAPORU', {
+          x: 50, y: 785, size: 18, font: fontBold, color: rgb(0.18, 0.22, 0.52),
+        });
+        page1.drawText('Belge No: PRJ-2026-084   |   Tarih: 27.11.2026', {
+          x: 50, y: 760, size: 11, font: fontRegular, color: rgb(0.35, 0.4, 0.5),
+        });
+
+        page1.drawText('1. Proje Ozeti', { x: 50, y: 695, size: 14, font: fontBold, color: rgb(0.1, 0.12, 0.18) });
+        page1.drawText('Bu ornek PDF belgesi, duzenleyici araclari hizlica test etmeniz icin olusturulmustur.', {
+          x: 50, y: 670, size: 11, font: fontRegular, color: rgb(0.2, 0.22, 0.28),
+        });
+        page1.drawText('Ust menudeki "Metin Duzenle" araci ile bu satirlardan herhangi birine tiklayip', {
+          x: 50, y: 650, size: 11, font: fontRegular, color: rgb(0.2, 0.22, 0.28),
+        });
+        page1.drawText('metni Turkce karakterlerle (g, u, s, i, o, c) degistirebilir veya silebilirsiniz.', {
+          x: 50, y: 630, size: 11, font: fontRegular, color: rgb(0.2, 0.22, 0.28),
+        });
+
+        page1.drawText('2. Butce ve Teslimat Plani', { x: 50, y: 580, size: 14, font: fontBold, color: rgb(0.1, 0.12, 0.18) });
+        page1.drawText('Tahmini Toplam Tutar: 45.000 TL', { x: 50, y: 555, size: 12, font: fontBold, color: rgb(0.15, 0.45, 0.25) });
+        page1.drawText('Planlanan Teslim Tarihi: 15 Aralik 2026', { x: 50, y: 535, size: 11, font: fontRegular, color: rgb(0.2, 0.22, 0.28) });
+        page1.drawText('Sorumlu Kisi: Ahmet Yilmaz', { x: 50, y: 515, size: 11, font: fontRegular, color: rgb(0.2, 0.22, 0.28) });
+
+        page1.drawRectangle({ x: 50, y: 390, width: 495, height: 90, borderColor: rgb(0.75, 0.8, 0.88), borderWidth: 1 });
+        page1.drawText('Notlar ve Onay Imzasi Alani:', { x: 65, y: 455, size: 11, font: fontBold, color: rgb(0.3, 0.35, 0.45) });
+        page1.drawText('Asagiya "Ciz / Imzala" araci ile imzanizi atabilir veya yeni metin ekleyebilirsiniz.', {
+          x: 65, y: 432, size: 10, font: fontRegular, color: rgb(0.45, 0.5, 0.58),
+        });
+
+        // 2. Sayfa
+        const page2 = pdfDoc.addPage([595, 842]);
+        page2.drawText('EK SAYFA - DETAYLI KONTROL LISTESI', {
+          x: 50, y: 780, size: 16, font: fontBold, color: rgb(0.18, 0.22, 0.52),
+        });
+        page2.drawText('[ ] Tasarim onayinin alinmasi', { x: 50, y: 740, size: 12, font: fontRegular, color: rgb(0.2, 0.22, 0.28) });
+        page2.drawText('[ ] Teknik dokumantasyonun guncellenmesi', { x: 50, y: 715, size: 12, font: fontRegular, color: rgb(0.2, 0.22, 0.28) });
+        page2.drawText('[ ] Son kontrol ve PDF olarak arsivlenmesi', { x: 50, y: 690, size: 12, font: fontRegular, color: rgb(0.2, 0.22, 0.28) });
+
+        const bytes = await pdfDoc.save();
+        await loadPdfFromBytes(bytes, 'ornek_belge.pdf');
+      } catch (err) {
+        console.error('Örnek PDF oluşturma hatası:', err);
+        showToast('Örnek PDF oluşturulurken bir hata oluştu.', 'error');
+        setLoading(false);
+      }
+    }
+
+    // =========================================================================
+    // SAYFA VE KÜÇÜK RESİM (THUMBNAIL) ÇİZİMİ
+    // =========================================================================
+
+    async function renderCurrentPage() {
+      if (!state.pdfDoc) return;
+      commitInlineText();
+
+      const page = await state.pdfDoc.getPage(state.currentPage);
+      state.pageViewport = page.getViewport({ scale: 1.0 });
+      const scaledViewport = page.getViewport({ scale: state.scale });
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = Math.floor(scaledViewport.width);
+      const cssH = Math.floor(scaledViewport.height);
+
+      els.pageWrapper.style.width = `${cssW}px`;
+      els.pageWrapper.style.height = `${cssH}px`;
+
+      els.pdfCanvas.width = Math.floor(cssW * dpr);
+      els.pdfCanvas.height = Math.floor(cssH * dpr);
+      els.pdfCanvas.style.width = `${cssW}px`;
+      els.pdfCanvas.style.height = `${cssH}px`;
+
+      const pdfCtx = els.pdfCanvas.getContext('2d');
+      pdfCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      await page.render({ canvasContext: pdfCtx, viewport: scaledViewport }).promise;
+
+      els.annotationCanvas.width = Math.floor(cssW * dpr);
+      els.annotationCanvas.height = Math.floor(cssH * dpr);
+      els.annotationCanvas.style.width = `${cssW}px`;
+      els.annotationCanvas.style.height = `${cssH}px`;
+
+      await buildTextHotspots(page);
+
+      renderAnnotations();
+      updateSelectionUI();
+      updateNavigationUI();
+    }
+
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+    }
+
+    /**
+     * Verilen PDF koordinatlarındaki metin kutusunun gerçek arka plan ve yazı rengini
+     * PDF tuvalinden otomatik olarak örnekler.
+     */
+    function sampleColorsFromPdfCanvas(pdfX, pdfY, pdfW, pdfH) {
+      try {
+        const ctx = els.pdfCanvas.getContext('2d', { willReadFrequently: true });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const mult = state.scale * dpr;
+
+        const x = Math.max(0, Math.floor(pdfX * mult));
+        const y = Math.max(0, Math.floor(pdfY * mult));
+        const w = Math.max(2, Math.min(els.pdfCanvas.width - x, Math.ceil(pdfW * mult)));
+        const h = Math.max(2, Math.min(els.pdfCanvas.height - y, Math.ceil(pdfH * mult)));
+
+        const pad = Math.max(2, Math.round(2 * dpr));
+        const sx = Math.max(0, x - pad);
+        const sy = Math.max(0, y - pad);
+        const sw = Math.min(els.pdfCanvas.width - sx, w + pad * 2);
+        const sh = Math.min(els.pdfCanvas.height - sy, h + pad * 2);
+
+        const imgData = ctx.getImageData(sx, sy, sw, sh).data;
+        const borderR = [], borderG = [], borderB = [];
+
+        for (let py = 0; py < sh; py++) {
+          for (let px = 0; px < sw; px++) {
+            const isBorder = py < pad || py >= sh - pad || px < pad || px >= sw - pad;
+            if (!isBorder) continue;
+            const i = (py * sw + px) * 4;
+            borderR.push(imgData[i]);
+            borderG.push(imgData[i + 1]);
+            borderB.push(imgData[i + 2]);
+          }
+        }
+
+        const median = (arr) => {
+          if (!arr.length) return 255;
+          arr.sort((a, b) => a - b);
+          return arr[Math.floor(arr.length / 2)];
+        };
+
+        const bgR = median(borderR);
+        const bgG = median(borderG);
+        const bgB = median(borderB);
+
+        const fgSamples = [];
+        for (let py = pad; py < sh - pad; py += 1) {
+          for (let px = pad; px < sw - pad; px += 1) {
+            const i = (py * sw + px) * 4;
+            const r = imgData[i], g = imgData[i + 1], b = imgData[i + 2];
+            const dist = Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB);
+            if (dist > 60) {
+              fgSamples.push({ r, g, b, dist });
+            }
+          }
+        }
+
+        let fgHex = state.props.color;
+        if (fgSamples.length > 0) {
+          fgSamples.sort((a, b) => b.dist - a.dist);
+          const topCount = Math.max(1, Math.floor(fgSamples.length * 0.25));
+          let sr = 0, sg = 0, sb = 0;
+          for (let k = 0; k < topCount; k++) {
+            sr += fgSamples[k].r;
+            sg += fgSamples[k].g;
+            sb += fgSamples[k].b;
+          }
+          fgHex = rgbToHex(sr / topCount, sg / topCount, sb / topCount);
+        }
+
+        return {
+          bgColor: rgbToHex(bgR, bgG, bgB),
+          textColor: fgHex,
+        };
+      } catch (err) {
+        return { bgColor: state.props.bgColor, textColor: state.props.color };
+      }
+    }
+
+    function detectFontStyle(item, styles) {
+      const styleInfo = (styles && item.fontName && styles[item.fontName]) || {};
+      const name = `${item.fontName || ''} ${styleInfo.fontFamily || ''}`.toLowerCase();
+
+      const bold = /bold|black|heavy|demi|semi|600|700|800/.test(name);
+      const italic = /italic|oblique/.test(name);
+
+      let fontFamily = 'Inter, sans-serif';
+      if (/courier|mono|consolas|code/.test(name)) {
+        fontFamily = "'Courier New', monospace";
+      } else if (/times|georgia|cambria|garamond|serif/.test(name) && !/sans/.test(name)) {
+        fontFamily = 'Georgia, serif';
+      }
+
+      return { bold, italic, fontFamily };
+    }
+
+    async function buildTextHotspots(page) {
+      els.textHotspotLayer.innerHTML = '';
+      try {
+        const textContent = await page.getTextContent();
+        const unscaledViewport = page.getViewport({ scale: 1.0 });
+        const styles = textContent.styles || {};
+
+        const rawItems = [];
+        textContent.items.forEach((item) => {
+          if (!item.str || !item.str.trim()) return;
+
+          const tx = pdfjsLib.Util.transform(unscaledViewport.transform, item.transform);
+          const fontHeight = Math.max(7, Math.hypot(tx[2], tx[3]));
+          const baselineY = tx[5];
+          const pdfX = tx[4];
+          const pdfW = Math.max(item.width || item.str.length * fontHeight * 0.5, 4);
+          const fontMeta = detectFontStyle(item, styles);
+
+          rawItems.push({
+            str: item.str,
+            x: pdfX,
+            endX: pdfX + pdfW,
+            baselineY,
+            fontHeight,
+            ...fontMeta,
+          });
+        });
+
+        rawItems.sort((a, b) => {
+          if (Math.abs(a.baselineY - b.baselineY) > 3) return a.baselineY - b.baselineY;
+          return a.x - b.x;
+        });
+
+        const mergedBlocks = [];
+        for (const it of rawItems) {
+          const prev = mergedBlocks[mergedBlocks.length - 1];
+          const sameLine = prev && Math.abs(prev.baselineY - it.baselineY) <= Math.max(prev.fontHeight, it.fontHeight) * 0.35;
+          const sameStyle = prev && Math.abs(prev.fontHeight - it.fontHeight) <= 1.8 && prev.bold === it.bold;
+          const gap = prev ? it.x - prev.endX : Infinity;
+          const closeEnough = gap > -it.fontHeight * 0.5 && gap < it.fontHeight * 1.1;
+
+          if (sameLine && sameStyle && closeEnough) {
+            const needsSpace = gap > it.fontHeight * 0.18 && !prev.str.endsWith(' ') && !it.str.startsWith(' ');
+            prev.str += (needsSpace ? ' ' : '') + it.str;
+            prev.endX = Math.max(prev.endX, it.endX);
+            prev.fontHeight = Math.max(prev.fontHeight, it.fontHeight);
+          } else {
+            mergedBlocks.push({ ...it });
+          }
+        }
+
+        mergedBlocks.forEach((blk) => {
+          const pdfX = blk.x;
+          const pdfY = blk.baselineY - blk.fontHeight * 0.88;
+          const pdfW = Math.max(blk.endX - blk.x, 12);
+          const pdfH = blk.fontHeight * 1.18;
+
+          const box = document.createElement('div');
+          box.className = 'pdf-text-hotspot';
+          box.style.left = `${pdfX * state.scale}px`;
+          box.style.top = `${pdfY * state.scale}px`;
+          box.style.width = `${pdfW * state.scale}px`;
+          box.style.height = `${pdfH * state.scale}px`;
+          box.title = `Düzenlemek için tıklayın: "${blk.str}"`;
+
+          box.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.activeTool !== 'edit-text') return;
+
+            const sampled = sampleColorsFromPdfCanvas(pdfX, pdfY, pdfW, pdfH);
+
+            const newAnn = {
+              id: generateId(),
+              type: 'text',
+              x: pdfX - 1.5,
+              y: pdfY - 1,
+              width: pdfW + 3,
+              height: pdfH + 2,
+              minBgWidth: pdfW + 3,
+              minBgHeight: pdfH + 2,
+              text: blk.str,
+              fontSize: Number(blk.fontHeight.toFixed(1)),
+              fontFamily: blk.fontFamily,
+              color: sampled.textColor,
+              bgColor: sampled.bgColor,
+              fillBg: true,
+              bold: blk.bold,
+              italic: blk.italic,
+            };
+
+            state.props.color = sampled.textColor;
+            state.props.bgColor = sampled.bgColor;
+            state.props.size = Math.round(blk.fontHeight);
+            state.props.fontFamily = blk.fontFamily;
+            state.props.bold = blk.bold;
+            state.props.italic = blk.italic;
+
+            els.propColor.value = sampled.textColor;
+            els.propBgColor.value = sampled.bgColor;
+            els.propSize.value = Math.round(blk.fontHeight);
+            els.propFont.value = blk.fontFamily;
+            els.propBold.classList.toggle('bg-indigo-100', blk.bold);
+            els.propBold.classList.toggle('text-indigo-700', blk.bold);
+            els.propItalic.classList.toggle('bg-indigo-100', blk.italic);
+            els.propItalic.classList.toggle('text-indigo-700', blk.italic);
+
+            getPageAnnotations().push(newAnn);
+            pushHistory();
+            state.selectedId = newAnn.id;
+            renderAnnotations();
+            openInlineTextEditor(newAnn);
+          });
+
+          els.textHotspotLayer.appendChild(box);
+        });
+      } catch (err) {
+        console.warn('Metin katmanı çıkarılamadı:', err);
+      }
+    }
+
+    async function renderThumbnails() {
+      els.thumbnailsContainer.innerHTML = '';
+      for (let p = 1; p <= state.numPages; p++) {
+        const page = await state.pdfDoc.getPage(p);
+        const vp = page.getViewport({ scale: 0.25 });
+
+        const item = document.createElement('button');
+        item.dataset.page = p;
+        item.className = `thumb-item w-full flex flex-col items-center gap-1.5 p-2 rounded-xl border-2 transition ${
+          p === state.currentPage
+            ? 'border-indigo-500 bg-indigo-50/60'
+            : 'border-transparent hover:bg-slate-100'
+        }`;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        canvas.className = 'w-full h-auto rounded shadow-sm bg-white border border-slate-200';
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+
+        const label = document.createElement('span');
+        label.className = 'text-[11px] font-semibold text-slate-600';
+        label.textContent = `Sayfa ${p}`;
+
+        item.appendChild(canvas);
+        item.appendChild(label);
+        item.addEventListener('click', () => {
+          goToPage(p);
+          closeMobileSidebar();
+        });
+
+        els.thumbnailsContainer.appendChild(item);
+      }
+    }
+
+    function updateNavigationUI() {
+      els.pageIndicator.textContent = `${state.currentPage} / ${state.numPages}`;
+      els.prevPageBtn.disabled = state.currentPage <= 1;
+      els.nextPageBtn.disabled = state.currentPage >= state.numPages;
+      els.zoomIndicator.textContent = `${Math.round(state.scale * 100)}%`;
+
+      document.querySelectorAll('.thumb-item').forEach((btn) => {
+        const p = Number(btn.dataset.page);
+        if (p === state.currentPage) {
+          btn.classList.add('border-indigo-500', 'bg-indigo-50/60');
+          btn.classList.remove('border-transparent');
+        } else {
+          btn.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+          btn.classList.add('border-transparent');
+        }
+      });
+    }
+
+    async function goToPage(pageNum) {
+      if (pageNum < 1 || pageNum > state.numPages || pageNum === state.currentPage) return;
+      state.currentPage = pageNum;
+      state.selectedId = null;
+      await renderCurrentPage();
+    }
+
+    // =========================================================================
+    // DÜZENLEME ÖĞELERİNİN ÇİZİMİ (CANVAS RENDERER)
+    // =========================================================================
+
+    function drawAnnotationsOnContext(ctx, items, excludeId = null) {
+      for (const ann of items) {
+        if (ann.id === excludeId) continue;
+        ctx.save();
+
+        if (ann.type === 'whiteout') {
+          ctx.fillStyle = ann.bgColor || '#ffffff';
+          ctx.fillRect(ann.x, ann.y, ann.width, ann.height);
+        } else if (ann.type === 'highlight') {
+          ctx.globalAlpha = 0.35;
+          ctx.fillStyle = ann.color || '#facc15';
+          ctx.fillRect(ann.x, ann.y, ann.width, ann.height);
+        } else if (ann.type === 'rect') {
+          ctx.strokeStyle = ann.color || '#4f46e5';
+          ctx.lineWidth = Math.max(1, (ann.strokeWidth || 2));
+          ctx.strokeRect(ann.x, ann.y, ann.width, ann.height);
+        } else if (ann.type === 'draw') {
+          if (ann.points && ann.points.length > 1) {
+            ctx.strokeStyle = ann.color || '#1e293b';
+            ctx.lineWidth = Math.max(1, ann.strokeWidth || 2.5);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(ann.points[0].x, ann.points[0].y);
+            for (let i = 1; i < ann.points.length; i++) {
+              ctx.lineTo(ann.points[i].x, ann.points[i].y);
+            }
+            ctx.stroke();
+          }
+        } else if (ann.type === 'image') {
+          const img = state.imageCache[ann.id];
+          if (img && img.complete) {
+            ctx.drawImage(img, ann.x, ann.y, ann.width, ann.height);
+          }
+        } else if (ann.type === 'text') {
+          if (ann.fillBg) {
+            ctx.fillStyle = ann.bgColor || '#ffffff';
+            ctx.fillRect(ann.x, ann.y, ann.width, ann.height);
+          }
+
+          const fontWeight = ann.bold ? 'bold' : 'normal';
+          const fontStyle = ann.italic ? 'italic' : 'normal';
+          const fontSize = ann.fontSize || 14;
+          const fontFamily = ann.fontFamily || 'Inter, sans-serif';
+
+          ctx.font = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
+          ctx.fillStyle = ann.color || '#1e293b';
+          ctx.textBaseline = 'top';
+
+          const lines = (ann.text || '').split('\n');
+          const lineHeight = fontSize * 1.2;
+          lines.forEach((line, idx) => {
+            ctx.fillText(line, ann.x + 1.5, ann.y + 1 + idx * lineHeight);
+          });
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function renderAnnotations() {
+      const ctx = els.annotationCanvas.getContext('2d');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, els.annotationCanvas.width, els.annotationCanvas.height);
+
+      ctx.setTransform(dpr * state.scale, 0, 0, dpr * state.scale, 0, 0);
+
+      const items = [...getPageAnnotations()];
+      if (state.pointer.draftObj) {
+        items.push(state.pointer.draftObj);
+      }
+
+      drawAnnotationsOnContext(ctx, items, state.editingTextId);
+    }
+
+    // =========================================================================
+    // ARAÇ SEÇİMİ VE ÖZELLİK PANELİ
+    // =========================================================================
+
+    const toolHints = {
+      'select': 'Seçme Modu: Eklediğiniz öğeleri tıklayıp taşıyabilir, sağ alt köşeden boyutlandırabilir veya metinlere çift tıklayarak düzenleyebilirsiniz.',
+      'edit-text': 'Metin Düzenle: PDF üzerindeki mevcut herhangi bir metnin üzerine tıklayarak onu hemen düzenleyebilirsiniz.',
+      'text': 'Metin Ekle: Sayfada istediğiniz bir noktaya tıklayıp yeni metin yazın.',
+      'highlight': 'Vurgula: Önemli metinlerin üzerini çizmek için tıklayıp sürükleyin.',
+      'whiteout': 'Kapat / Sil: İstenmeyen bir alanı zemin rengiyle örtmek için tıklayıp sürükleyin.',
+      'draw': 'Çiz / İmzala: Serbest çizim veya imza atmak için basılı tutup çizin.',
+      'rect': 'Şekil: Dikdörtgen çerçeve çizmek için tıklayıp sürükleyin.',
+    };
+
+    function setTool(toolName) {
+      commitInlineText();
+      state.activeTool = toolName;
+
+      if (toolName === 'highlight' && (state.props.color === '#1e293b' || state.props.color === '#000000')) {
+        state.props.color = '#facc15';
+        els.propColor.value = '#facc15';
+      } else if ((toolName === 'text' || toolName === 'edit-text' || toolName === 'draw') && state.props.color === '#facc15') {
+        state.props.color = '#1e293b';
+        els.propColor.value = '#1e293b';
+      }
+
+      document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
+        const isActive = btn.dataset.tool === toolName;
+        btn.classList.toggle('bg-white', isActive);
+        btn.classList.toggle('text-indigo-600', isActive);
+        btn.classList.toggle('shadow-sm', isActive);
+        btn.classList.toggle('text-slate-600', !isActive);
+      });
+
+      els.textHotspotLayer.classList.toggle('hidden', toolName !== 'edit-text');
+      els.interactionLayer.style.pointerEvents = toolName === 'edit-text' ? 'none' : 'auto';
+
+      const cursors = {
+        'select': 'default',
+        'edit-text': 'text',
+        'text': 'text',
+        'highlight': 'crosshair',
+        'whiteout': 'crosshair',
+        'draw': 'crosshair',
+        'rect': 'crosshair',
+      };
+      els.interactionLayer.style.cursor = cursors[toolName] || 'default';
+      els.toolHint.textContent = toolHints[toolName] || '';
+
+      if (toolName !== 'select') {
+        state.selectedId = null;
+        updateSelectionUI();
+      }
+    }
+
+    function updateSelectionUI() {
+      const items = getPageAnnotations();
+      const selected = items.find((a) => a.id === state.selectedId);
+
+      els.deleteSelectedBtn.disabled = !selected;
+
+      if (!selected || state.editingTextId === selected.id) {
+        els.selectionBox.classList.add('hidden');
+        return;
+      }
+
+      const bounds = getAnnotationBounds(selected);
+      els.selectionBox.classList.remove('hidden');
+      els.selectionBox.style.left = `${bounds.x * state.scale - 2}px`;
+      els.selectionBox.style.top = `${bounds.y * state.scale - 2}px`;
+      els.selectionBox.style.width = `${bounds.width * state.scale + 4}px`;
+      els.selectionBox.style.height = `${bounds.height * state.scale + 4}px`;
+
+      if (selected.color) {
+        els.propColor.value = selected.color;
+        state.props.color = selected.color;
+      }
+      if (selected.bgColor) {
+        els.propBgColor.value = selected.bgColor;
+        state.props.bgColor = selected.bgColor;
+      }
+      if (selected.type === 'text') {
+        els.propSize.value = selected.fontSize || 14;
+        els.propFont.value = selected.fontFamily || 'Inter, sans-serif';
+        els.propBold.classList.toggle('bg-indigo-100', !!selected.bold);
+        els.propBold.classList.toggle('text-indigo-700', !!selected.bold);
+        els.propItalic.classList.toggle('bg-indigo-100', !!selected.italic);
+        els.propItalic.classList.toggle('text-indigo-700', !!selected.italic);
+      }
+    }
+
+    function getAnnotationBounds(ann) {
+      if (ann.type === 'draw' && ann.points && ann.points.length) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const p of ann.points) {
+          if (p.x < minX) minX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y > maxY) maxY = p.y;
+        }
+        return {
+          x: minX - 4,
+          y: minY - 4,
+          width: Math.max(16, maxX - minX + 8),
+          height: Math.max(16, maxY - minY + 8),
+        };
+      }
+      return {
+        x: ann.x,
+        y: ann.y,
+        width: Math.max(16, ann.width || 60),
+        height: Math.max(16, ann.height || 24),
+      };
+    }
+
+    function applyPropertyChange(key, value) {
+      state.props[key] = value;
+      const items = getPageAnnotations();
+      const selected = items.find((a) => a.id === state.selectedId);
+      if (!selected) return;
+
+      if (key === 'color') selected.color = value;
+      if (key === 'bgColor') selected.bgColor = value;
+      if (key === 'size') {
+        if (selected.type === 'text') {
+          selected.fontSize = value;
+          autoSizeTextAnnotation(selected);
+        } else {
+          selected.strokeWidth = Math.max(1, Math.min(20, value / 4));
+        }
+      }
+      if (key === 'fontFamily' && selected.type === 'text') selected.fontFamily = value;
+      if (key === 'bold' && selected.type === 'text') selected.bold = value;
+      if (key === 'italic' && selected.type === 'text') selected.italic = value;
+
+      pushHistory();
+      renderAnnotations();
+      updateSelectionUI();
+    }
+
+    function deleteSelectedAnnotation() {
+      if (!state.selectedId) return;
+      commitInlineText();
+      const list = getPageAnnotations();
+      const idx = list.findIndex((a) => a.id === state.selectedId);
+      if (idx !== -1) {
+        list.splice(idx, 1);
+        state.selectedId = null;
+        pushHistory();
+        renderAnnotations();
+        updateSelectionUI();
+      }
+    }
+
+    // =========================================================================
+    // SATIR İÇİ METİN DÜZENLEME (INLINE TEXT EDITOR)
+    // =========================================================================
+
+    function openInlineTextEditor(ann) {
+      state.editingTextId = ann.id;
+      const ta = els.inlineTextEditor;
+      ta.classList.remove('hidden');
+      ta.value = ann.text || '';
+
+      ta.style.left = `${ann.x * state.scale}px`;
+      ta.style.top = `${ann.y * state.scale}px`;
+      ta.style.minWidth = `${Math.max(ann.width, 40) * state.scale}px`;
+      ta.style.minHeight = `${Math.max(ann.height, 16) * state.scale}px`;
+      ta.style.fontSize = `${(ann.fontSize || 14) * state.scale}px`;
+      ta.style.lineHeight = '1.2';
+      ta.style.padding = `${1 * state.scale}px ${1.5 * state.scale}px`;
+      ta.style.fontFamily = ann.fontFamily || 'Inter, sans-serif';
+      ta.style.fontWeight = ann.bold ? 'bold' : 'normal';
+      ta.style.fontStyle = ann.italic ? 'italic' : 'normal';
+      ta.style.color = ann.color || '#1e293b';
+      ta.style.backgroundColor = ann.fillBg ? (ann.bgColor || '#ffffff') : 'rgba(255,255,255,0.85)';
+
+      els.selectionBox.classList.add('hidden');
+      renderAnnotations();
+
+      els.interactionLayer.style.pointerEvents = 'auto';
+      ta.focus();
+      ta.select();
+      resizeInlineTextarea();
+    }
+
+    function resizeInlineTextarea() {
+      const ta = els.inlineTextEditor;
+      ta.style.height = 'auto';
+      ta.style.height = `${ta.scrollHeight + 2}px`;
+      const longest = ta.value.split('\n').reduce((m, l) => Math.max(m, l.length), 4);
+      const estW = Math.max(40, longest * (parseFloat(ta.style.fontSize) * 0.62) + 16);
+      ta.style.width = `${Math.max(parseFloat(ta.style.minWidth) || 40, estW)}px`;
+    }
+
+    function autoSizeTextAnnotation(ann) {
+      const ctx = els.annotationCanvas.getContext('2d');
+      ctx.save();
+      const fontWeight = ann.bold ? 'bold' : 'normal';
+      const fontStyle = ann.italic ? 'italic' : 'normal';
+      const fontSize = ann.fontSize || 14;
+      ctx.font = `${fontStyle} ${fontWeight} ${fontSize}px ${ann.fontFamily || 'Inter, sans-serif'}`;
+      const lines = (ann.text || ' ').split('\n');
+      let maxW = 16;
+      for (const line of lines) {
+        maxW = Math.max(maxW, ctx.measureText(line).width + 4);
+      }
+      ctx.restore();
+      const minW = ann.fillBg ? (ann.minBgWidth || ann.width || 0) : 0;
+      const minH = ann.fillBg ? (ann.minBgHeight || ann.height || 0) : 0;
+      ann.width = Math.max(minW, maxW);
+      ann.height = Math.max(minH, lines.length * fontSize * 1.2 + 3);
+    }
+
+    function commitInlineText() {
+      if (!state.editingTextId) return;
+      const list = getPageAnnotations();
+      const ann = list.find((a) => a.id === state.editingTextId);
+      const val = els.inlineTextEditor.value;
+
+      els.inlineTextEditor.classList.add('hidden');
+      state.editingTextId = null;
+
+      if (ann) {
+        if (!val.trim() && !ann.fillBg) {
+          const idx = list.indexOf(ann);
+          if (idx !== -1) list.splice(idx, 1);
+          state.selectedId = null;
+        } else {
+          ann.text = val;
+          autoSizeTextAnnotation(ann);
+        }
+        pushHistory();
+      }
+
+      if (state.activeTool === 'edit-text') {
+        els.interactionLayer.style.pointerEvents = 'none';
+      }
+
+      renderAnnotations();
+      updateSelectionUI();
+    }
+
+    // =========================================================================
+    // FARE / DOKUNMATİK ETKİLEŞİM VE GÖRSEL EKLEME
+    // =========================================================================
+
+    function getPdfCoords(clientX, clientY) {
+      const rect = els.pageWrapper.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left) / state.scale,
+        y: (clientY - rect.top) / state.scale,
+      };
+    }
+
+    function hitTest(x, y) {
+      const list = getPageAnnotations();
+      for (let i = list.length - 1; i >= 0; i--) {
+        const b = getAnnotationBounds(list[i]);
+        if (x >= b.x - 4 && x <= b.x + b.width + 4 && y >= b.y - 4 && y <= b.y + b.height + 4) {
+          return list[i];
+        }
+      }
+      return null;
+    }
+
+    function handlePointerDown(clientX, clientY, target) {
+      if (!state.pdfDoc) return;
+      if (target === els.inlineTextEditor) return;
+
+      commitInlineText();
+
+      const pt = getPdfCoords(clientX, clientY);
+      state.pointer.startX = pt.x;
+      state.pointer.startY = pt.y;
+
+      if (target && target.id === 'resize-handle-se' && state.selectedId) {
+        const sel = getPageAnnotations().find((a) => a.id === state.selectedId);
+        if (sel && sel.type !== 'draw') {
+          state.pointer.isDown = true;
+          state.pointer.mode = 'resize';
+          state.pointer.origObj = JSON.parse(JSON.stringify(sel));
+          return;
+        }
+      }
+
+      if (state.activeTool === 'select') {
+        const hit = hitTest(pt.x, pt.y);
+        state.selectedId = hit ? hit.id : null;
+        updateSelectionUI();
+
+        if (hit) {
+          state.pointer.isDown = true;
+          state.pointer.mode = 'drag';
+          state.pointer.origObj = JSON.parse(JSON.stringify(hit));
+        }
+        return;
+      }
+
+      if (state.activeTool === 'text') {
+        const newAnn = {
+          id: generateId(),
+          type: 'text',
+          x: pt.x,
+          y: pt.y,
+          width: 120,
+          height: state.props.size * 1.35,
+          text: '',
+          fontSize: state.props.size,
+          fontFamily: state.props.fontFamily,
+          color: state.props.color,
+          bgColor: state.props.bgColor,
+          fillBg: false,
+          bold: state.props.bold,
+          italic: state.props.italic,
+        };
+        getPageAnnotations().push(newAnn);
+        state.selectedId = newAnn.id;
+        pushHistory();
+        renderAnnotations();
+        openInlineTextEditor(newAnn);
+        return;
+      }
+
+      if (state.activeTool === 'draw') {
+        state.pointer.isDown = true;
+        state.pointer.mode = 'create-draw';
+        state.pointer.draftObj = {
+          id: generateId(),
+          type: 'draw',
+          color: state.props.color,
+          strokeWidth: Math.max(1.5, state.props.size / 5),
+          points: [{ x: pt.x, y: pt.y }],
+        };
+        renderAnnotations();
+        return;
+      }
+
+      if (['highlight', 'whiteout', 'rect'].includes(state.activeTool)) {
+        state.pointer.isDown = true;
+        state.pointer.mode = 'create-rect';
+        state.pointer.draftObj = {
+          id: generateId(),
+          type: state.activeTool,
+          x: pt.x,
+          y: pt.y,
+          width: 1,
+          height: 1,
+          color: state.props.color,
+          bgColor: state.props.bgColor,
+          strokeWidth: Math.max(1.5, state.props.size / 6),
+        };
+        renderAnnotations();
+      }
+    }
+
+    function handlePointerMove(clientX, clientY) {
+      if (!state.pointer.isDown) return;
+      const pt = getPdfCoords(clientX, clientY);
+      const dx = pt.x - state.pointer.startX;
+      const dy = pt.y - state.pointer.startY;
+
+      if (state.pointer.mode === 'drag' && state.selectedId) {
+        const sel = getPageAnnotations().find((a) => a.id === state.selectedId);
+        const orig = state.pointer.origObj;
+        if (!sel || !orig) return;
+
+        if (sel.type === 'draw' && orig.points) {
+          sel.points = orig.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+        } else {
+          sel.x = orig.x + dx;
+          sel.y = orig.y + dy;
+        }
+        renderAnnotations();
+        updateSelectionUI();
+      } else if (state.pointer.mode === 'resize' && state.selectedId) {
+        const sel = getPageAnnotations().find((a) => a.id === state.selectedId);
+        const orig = state.pointer.origObj;
+        if (!sel || !orig) return;
+
+        sel.width = Math.max(16, (orig.width || 40) + dx);
+        sel.height = Math.max(12, (orig.height || 20) + dy);
+        if (sel.type === 'text' && sel.fillBg) {
+          sel.minBgWidth = sel.width;
+          sel.minBgHeight = sel.height;
+        }
+        renderAnnotations();
+        updateSelectionUI();
+      } else if (state.pointer.mode === 'create-draw' && state.pointer.draftObj) {
+        state.pointer.draftObj.points.push({ x: pt.x, y: pt.y });
+        renderAnnotations();
+      } else if (state.pointer.mode === 'create-rect' && state.pointer.draftObj) {
+        const d = state.pointer.draftObj;
+        d.x = Math.min(state.pointer.startX, pt.x);
+        d.y = Math.min(state.pointer.startY, pt.y);
+        d.width = Math.max(2, Math.abs(dx));
+        d.height = Math.max(2, Math.abs(dy));
+        renderAnnotations();
+      }
+    }
+
+    function handlePointerUp() {
+      if (!state.pointer.isDown) return;
+      const mode = state.pointer.mode;
+      const draft = state.pointer.draftObj;
+
+      state.pointer.isDown = false;
+      state.pointer.mode = null;
+      state.pointer.origObj = null;
+      state.pointer.draftObj = null;
+
+      if ((mode === 'create-draw' && draft && draft.points.length > 1) ||
+          (mode === 'create-rect' && draft && draft.width > 4 && draft.height > 4)) {
+        getPageAnnotations().push(draft);
+        state.selectedId = draft.id;
+        pushHistory();
+      } else if (mode === 'drag' || mode === 'resize') {
+        pushHistory();
+      }
+
+      renderAnnotations();
+      updateSelectionUI();
+    }
+
+    function handleImageUpload(file) {
+      if (!state.pdfDoc) {
+        showToast('Önce bir PDF dosyası yükleyin.', 'info');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 180;
+          const ratio = img.width > maxW ? maxW / img.width : 1;
+          const w = Math.max(30, img.width * ratio);
+          const h = Math.max(30, img.height * ratio);
+
+          const id = generateId();
+          state.imageCache[id] = img;
+
+          const vp = state.pageViewport || { width: 595, height: 842 };
+          const newAnn = {
+            id,
+            type: 'image',
+            x: Math.max(20, (vp.width - w) / 2),
+            y: Math.max(20, (vp.height - h) / 2),
+            width: w,
+            height: h,
+            dataUrl,
+          };
+
+          getPageAnnotations().push(newAnn);
+          setTool('select');
+          state.selectedId = id;
+          pushHistory();
+          renderAnnotations();
+          updateSelectionUI();
+          showToast('Görsel eklendi! Taşıyıp köşesinden boyutlandırabilirsiniz.', 'success');
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // =========================================================================
+    // PDF DIŞA AKTARMA VE PAYLAŞMA (EXPORT & SHARE WITH PDF-LIB)
+    // =========================================================================
+
+    function canvasToBytes(canvas, mimeType = 'image/png', quality = 0.92) {
+      return new Promise((resolve, reject) => {
+        if (canvas.toBlob) {
+          canvas.toBlob(async (blob) => {
+            if (!blob) {
+              reject(new Error('Canvas dönüştürülemedi'));
+              return;
+            }
+            const buf = await blob.arrayBuffer();
+            resolve(new Uint8Array(buf));
+          }, mimeType, quality);
+        } else {
+          const dataUrl = canvas.toDataURL(mimeType, quality);
+          const base64 = dataUrl.split(',')[1];
+          const binary = atob(base64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          resolve(bytes);
+        }
+      });
+    }
+
+    async function ensurePageImagesLoaded(items) {
+      if (!items || !items.length) return;
+      for (const ann of items) {
+        if (ann.type === 'image' && ann.dataUrl && !state.imageCache[ann.id]) {
+          await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              state.imageCache[ann.id] = img;
+              resolve();
+            };
+            img.onerror = resolve;
+            img.src = ann.dataUrl;
+          });
+        }
+      }
+    }
+
+    async function buildEditedPdfExport() {
+      if (!state.pdfBytes || !state.pdfDoc) return null;
+      commitInlineText();
+
+      const { PDFDocument } = PDFLib;
+      let modifiedBytes = null;
+
+      try {
+        const outDoc = await PDFDocument.load(state.pdfBytes, { ignoreEncryption: true });
+        const pages = outDoc.getPages();
+
+        for (let p = 1; p <= state.numPages; p++) {
+          const items = state.annotations[p];
+          if (!items || items.length === 0) continue;
+
+          await ensurePageImagesLoaded(items);
+
+          const pdfJsPage = await state.pdfDoc.getPage(p);
+          const vp = pdfJsPage.getViewport({ scale: 1.0 });
+
+          const maxDim = Math.max(vp.width, vp.height);
+          const exportScale = Math.min(2.2, Math.max(1.2, 2200 / maxDim));
+
+          const offCanvas = document.createElement('canvas');
+          offCanvas.width = Math.round(vp.width * exportScale);
+          offCanvas.height = Math.round(vp.height * exportScale);
+
+          const offCtx = offCanvas.getContext('2d');
+          offCtx.scale(exportScale, exportScale);
+          drawAnnotationsOnContext(offCtx, items);
+
+          const pngBytes = await canvasToBytes(offCanvas, 'image/png');
+          const pngImage = await outDoc.embedPng(pngBytes);
+
+          const targetPage = pages[p - 1];
+          const cropBox = targetPage.getCropBox ? targetPage.getCropBox() : null;
+          const pageSize = targetPage.getSize();
+
+          const drawX = cropBox ? cropBox.x : 0;
+          const drawY = cropBox ? cropBox.y : 0;
+          const drawW = cropBox ? cropBox.width : pageSize.width;
+          const drawH = cropBox ? cropBox.height : pageSize.height;
+
+          targetPage.drawImage(pngImage, {
+            x: drawX,
+            y: drawY,
+            width: drawW,
+            height: drawH,
+          });
+        }
+
+        modifiedBytes = await outDoc.save();
+      } catch (primaryErr) {
+        console.warn('Doğrudan PDF düzenleme başarısız, tam sayfa yeniden oluşturma moduna geçiliyor:', primaryErr);
+
+        const fallbackDoc = await PDFDocument.create();
+        for (let p = 1; p <= state.numPages; p++) {
+          const items = state.annotations[p] || [];
+          await ensurePageImagesLoaded(items);
+
+          const pdfJsPage = await state.pdfDoc.getPage(p);
+          const vp1 = pdfJsPage.getViewport({ scale: 1.0 });
+          const maxDim = Math.max(vp1.width, vp1.height);
+          const renderScale = Math.min(2.0, Math.max(1.2, 2000 / maxDim));
+          const vpScaled = pdfJsPage.getViewport({ scale: renderScale });
+
+          const offCanvas = document.createElement('canvas');
+          offCanvas.width = Math.round(vpScaled.width);
+          offCanvas.height = Math.round(vpScaled.height);
+          const offCtx = offCanvas.getContext('2d');
+
+          offCtx.fillStyle = '#ffffff';
+          offCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+
+          await pdfJsPage.render({ canvasContext: offCtx, viewport: vpScaled }).promise;
+
+          offCtx.save();
+          offCtx.scale(renderScale, renderScale);
+          drawAnnotationsOnContext(offCtx, items);
+          offCtx.restore();
+
+          const jpgBytes = await canvasToBytes(offCanvas, 'image/jpeg', 0.92);
+          const jpgImage = await fallbackDoc.embedJpg(jpgBytes);
+          const newPage = fallbackDoc.addPage([vp1.width, vp1.height]);
+          newPage.drawImage(jpgImage, { x: 0, y: 0, width: vp1.width, height: vp1.height });
+        }
+
+        modifiedBytes = await fallbackDoc.save();
+      }
+
+      if (state.lastExport && state.lastExport.url) {
+        URL.revokeObjectURL(state.lastExport.url);
+      }
+
+      const baseName = state.fileName.replace(/\.pdf$/i, '');
+      const outFileName = `${baseName}_duzenlenmis.pdf`;
+      const blob = new Blob([modifiedBytes], { type: 'application/pdf' });
+      const file = new File([blob], outFileName, { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+
+      state.lastExport = { blob, file, url, fileName: outFileName, sizeKB: Math.max(1, Math.round(blob.size / 1024)) };
+      return state.lastExport;
+    }
+
+    function openExportModal(exportData) {
+      els.exportFileInfo.textContent = `${exportData.fileName} (${exportData.sizeKB} KB)`;
+      els.modalDownloadLink.href = exportData.url;
+      els.modalDownloadLink.download = exportData.fileName;
+      els.exportModal.classList.remove('hidden');
+    }
+
+    async function shareExportedPdf(exportData) {
+      if (!exportData) return;
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [exportData.file] })) {
+          await navigator.share({
+            files: [exportData.file],
+            title: exportData.fileName,
+            text: 'Düzenlenmiş PDF belgesi',
+          });
+          showToast('PDF başarıyla paylaşıldı!', 'success');
+          return true;
+        }
+        showToast('Bu tarayıcı doğrudan dosya paylaşımını desteklemiyor. Dosyayı indirip paylaşabilirsiniz.', 'info');
+        openExportModal(exportData);
+        return false;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return false;
+        console.error('Paylaşım hatası:', err);
+        showToast('Paylaşım başlatılamadı. İndirme penceresinden tekrar deneyebilirsiniz.', 'error');
+        openExportModal(exportData);
+        return false;
+      }
+    }
+
+    async function exportEditedPdf(mode = 'download') {
+      if (!state.pdfBytes || !state.pdfDoc) return;
+      try {
+        setLoading(true, mode === 'share' ? 'Paylaşım için PDF hazırlanıyor...' : 'Düzenlenmiş PDF hazırlanıyor...');
+        const exportData = await buildEditedPdfExport();
+        setLoading(false);
+
+        if (!exportData) return;
+
+        if (mode === 'share') {
+          await shareExportedPdf(exportData);
+        } else {
+          openExportModal(exportData);
+          try {
+            els.modalDownloadLink.click();
+          } catch (_) {
+            // Programatik indirme engellenirse kullanıcı modaldaki butondan indirebilir
+          }
+          showToast('PDF hazır! İndirme başlamadıysa pencereden "Cihaza İndir" veya "Paylaş" butonunu kullanın.', 'success');
+        }
+      } catch (err) {
+        console.error('PDF dışa aktarma hatası:', err);
+        setLoading(false);
+        showToast('PDF oluşturulurken bir hata oluştu.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // OLAY DİNLEYİCİLERİ (EVENT LISTENERS)
+    // =========================================================================
+
+    function handleFileSelection(file) {
+      if (!file) return;
+      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        showToast('Lütfen yalnızca PDF formatında dosya yükleyin.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        loadPdfFromBytes(new Uint8Array(e.target.result), file.name);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    els.pdfUploadInput.addEventListener('change', (e) => {
+      handleFileSelection(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    els.emptyUploadInput.addEventListener('change', (e) => {
+      handleFileSelection(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    els.imageUploadInput.addEventListener('change', (e) => {
+      if (e.target.files[0]) handleImageUpload(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    els.loadSampleBtn.addEventListener('click', createAndLoadSamplePdf);
+    els.exportPdfBtn.addEventListener('click', () => exportEditedPdf('download'));
+    els.sharePdfBtn.addEventListener('click', () => exportEditedPdf('share'));
+
+    document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => setTool(btn.dataset.tool));
+    });
+
+    els.undoBtn.addEventListener('click', undo);
+    els.redoBtn.addEventListener('click', redo);
+    els.deleteSelectedBtn.addEventListener('click', deleteSelectedAnnotation);
+
+    els.propColor.addEventListener('input', (e) => applyPropertyChange('color', e.target.value));
+    els.propBgColor.addEventListener('input', (e) => applyPropertyChange('bgColor', e.target.value));
+    els.propSize.addEventListener('change', (e) => {
+      const val = Math.max(6, Math.min(96, Number(e.target.value) || 14));
+      e.target.value = val;
+      applyPropertyChange('size', val);
+    });
+    els.propFont.addEventListener('change', (e) => applyPropertyChange('fontFamily', e.target.value));
+    els.propBold.addEventListener('click', () => {
+      const next = !state.props.bold;
+      els.propBold.classList.toggle('bg-indigo-100', next);
+      els.propBold.classList.toggle('text-indigo-700', next);
+      applyPropertyChange('bold', next);
+    });
+    els.propItalic.addEventListener('click', () => {
+      const next = !state.props.italic;
+      els.propItalic.classList.toggle('bg-indigo-100', next);
+      els.propItalic.classList.toggle('text-indigo-700', next);
+      applyPropertyChange('italic', next);
+    });
+
+    els.inlineTextEditor.addEventListener('input', resizeInlineTextarea);
+    els.inlineTextEditor.addEventListener('blur', commitInlineText);
+    els.inlineTextEditor.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        commitInlineText();
+      }
+    });
+
+    ['dragover', 'dragenter'].forEach((evt) => {
+      els.workspaceScroll.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+    });
+    els.workspaceScroll.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) handleFileSelection(file);
+    });
+
+    els.closeExportModalBtn.addEventListener('click', () => els.exportModal.classList.add('hidden'));
+    els.exportModal.addEventListener('click', (e) => {
+      if (e.target === els.exportModal) els.exportModal.classList.add('hidden');
+    });
+    els.modalShareBtn.addEventListener('click', () => {
+      if (state.lastExport) shareExportedPdf(state.lastExport);
+    });
+    els.modalOpenBtn.addEventListener('click', () => {
+      if (state.lastExport && state.lastExport.url) {
+        window.open(state.lastExport.url, '_blank', 'noopener');
+      }
+    });
+
+    els.interactionLayer.addEventListener('mousedown', (e) => {
+      handlePointerDown(e.clientX, e.clientY, e.target);
+    });
+    window.addEventListener('mousemove', (e) => {
+      handlePointerMove(e.clientX, e.clientY);
+    });
+    window.addEventListener('mouseup', handlePointerUp);
+
+    els.interactionLayer.addEventListener('dblclick', (e) => {
+      if (state.activeTool !== 'select') return;
+      const pt = getPdfCoords(e.clientX, e.clientY);
+      const hit = hitTest(pt.x, pt.y);
+      if (hit && hit.type === 'text') {
+        state.selectedId = hit.id;
+        openInlineTextEditor(hit);
+      }
+    });
+
+    els.interactionLayer.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      if (e.target === els.inlineTextEditor) return;
+      e.preventDefault();
+      const t = e.touches[0];
+      handlePointerDown(t.clientX, t.clientY, e.target);
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+      if (!state.pointer.isDown || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      handlePointerMove(t.clientX, t.clientY);
+    }, { passive: false });
+
+    window.addEventListener('touchend', handlePointerUp);
+
+    els.prevPageBtn.addEventListener('click', () => goToPage(state.currentPage - 1));
+    els.nextPageBtn.addEventListener('click', () => goToPage(state.currentPage + 1));
+
+    els.zoomInBtn.addEventListener('click', async () => {
+      state.scale = Math.min(2.5, +(state.scale + 0.15).toFixed(2));
+      await renderCurrentPage();
+    });
+    els.zoomOutBtn.addEventListener('click', async () => {
+      state.scale = Math.max(0.5, +(state.scale - 0.15).toFixed(2));
+      await renderCurrentPage();
+    });
+
+    function closeMobileSidebar() {
+      els.sidebar.classList.add('-translate-x-full');
+      els.sidebarBackdrop.classList.add('hidden');
+    }
+    els.toggleSidebarBtn.addEventListener('click', () => {
+      const isClosed = els.sidebar.classList.contains('-translate-x-full');
+      els.sidebar.classList.toggle('-translate-x-full', !isClosed);
+      els.sidebarBackdrop.classList.toggle('hidden', !isClosed);
+    });
+    els.sidebarBackdrop.addEventListener('click', closeMobileSidebar);
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement === els.inlineTextEditor || document.activeElement.tagName === 'INPUT') {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        redo();
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedId) {
+        e.preventDefault();
+        deleteSelectedAnnotation();
+      }
+    });
+
+    // Başlangıç araç görünümünü ayarla
+    setTool('select');
+  </script>
+</body>
+</html>
+```
